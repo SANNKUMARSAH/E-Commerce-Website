@@ -45,6 +45,8 @@ A signed-in customer can apply from **Sell on ShopEase**. Approve the applicatio
 
 The root `render.yaml` defines one Node web service. Import the repository as a Render Blueprint and supply `MONGO_URI` at setup. Render generates `JWT_SECRET`. Deploy the repository as one Node web service. Build with `npm --prefix Backend ci --omit=dev` and start with `npm --prefix Backend start`. Express serves both the storefront and API. Configure the database and secrets in the host's environment, and run the seed command against the target database once. The service health endpoint is `/api/health`.
 
+For a portfolio store with sample data, set `SHOP_DEMO_PAYMENTS=true` to show **Demo online payment**. It saves the order in MongoDB with payment status `Simulated` and does not collect payment details, call a gateway, or qualify for seller settlement. Keep this option disabled on a real store.
+
 Razorpay is optional. Start with test credentials and verify a full payment in test mode before accepting money. Online payment is enabled at checkout only when server credentials are configured. Cash on delivery works with the payment settings left empty.
 
 ## Structure

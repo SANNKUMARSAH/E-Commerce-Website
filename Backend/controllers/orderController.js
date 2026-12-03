@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { demoPaymentEnabled } = require("../config/payment");
 const Order = require("../models/Order");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
@@ -37,7 +38,10 @@ const createOrder = async (req, res) => {
     try {
         const { shippingAddress: address, paymentMethod = "COD" } = req.body || {};
         const shippingAddress = normalizeAddress(address);
-        if (!["COD", "Online"].includes(paymentMethod)) throw new OrderError(400, "Invalid payment method.");
+        if (!["COD", "Online", "Demo"].includes(paymentMethod)) throw new OrderError(400, "Invalid payment method.");
+        if (paymentMethod === "Demo" && !demoPaymentEnabled()) {
+            throw new OrderError(400, "Demo payment is disabled.");
+        }
         if (paymentMethod === "Online" && !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)) {
             throw new OrderError(503, "Online payment is unavailable. Choose cash on delivery.");
         }
@@ -69,7 +73,8 @@ const createOrder = async (req, res) => {
             const subtotal = subtotalPaise / 100;
             const [created] = await Order.create([{
                 user: req.user.userId, orderItems, shippingAddress, subtotal, deliveryFee,
-                totalAmount: subtotal + deliveryFee, paymentMethod
+                totalAmount: subtotal + deliveryFee, paymentMethod,
+                paymentStatus: paymentMethod === "Demo" ? "Simulated" : "Pending"
             }], { session });
             cart.items = [];
             await cart.save({ session });

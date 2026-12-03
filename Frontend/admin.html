@@ -188,7 +188,7 @@
         ref.append(date);
         row.insertCell().textContent = order.shippingAddress?.name || "Customer";
         row.insertCell().textContent = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(order.totalAmount);
-        row.insertCell().textContent = order.paymentMethod + " · " + order.paymentStatus;
+        row.insertCell().textContent = (order.paymentMethod === "Demo" ? "Demo payment" : order.paymentMethod) + " · " + order.paymentStatus;
         row.insertCell().textContent = order.orderStatus;
         const action = row.insertCell();
         action.className = "order-actions";

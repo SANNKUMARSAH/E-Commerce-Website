@@ -155,6 +155,8 @@
             font-weight: bold;
         }
 
+        #demo-payment-option[hidden], #demo-payment-result[hidden] { display: none; }
+
         .payment-description {
             font-size: 13px;
             color: #777;
@@ -528,6 +530,14 @@
                     </label>
 
 
+                    <label class="payment-option" id="demo-payment-option" hidden>
+                        <input type="radio" name="paymentMethod" value="Demo" disabled>
+                        <div>
+                            <div class="payment-title">Demo online payment</div>
+                            <div class="payment-description">Simulate a successful checkout. No money is charged and no payment details are required.</div>
+                        </div>
+                    </label>
+
                     <label class="payment-option">
 
                         <input
@@ -651,6 +661,8 @@
             <strong id="orderId"></strong>
         </p>
 
+        <p id="demo-payment-result" hidden>Demo payment completed. No money was charged.</p>
+
         <button onclick="window.location.href='products.html'">
             Continue Shopping
         </button>
@@ -669,6 +681,11 @@
         fetch(API_URL + "/api/payment/status")
             .then(response => response.ok ? response.json() : null)
             .then(config => {
+                if (config?.demoPayment) {
+                    const demo = document.getElementById("demo-payment-option");
+                    demo.hidden = false;
+                    demo.querySelector("input").disabled = false;
+                }
                 if (!config?.onlinePayment) return;
                 const online = document.querySelector('input[value="Online"]');
                 online.disabled = false;
@@ -1038,6 +1055,8 @@
                 document.getElementById("successBox")
                     .style.display = "block";
 
+
+                document.getElementById("demo-payment-result").hidden = data.order.paymentStatus !== "Simulated";
 
                 document.getElementById("orderId")
                     .textContent = data.order._id;

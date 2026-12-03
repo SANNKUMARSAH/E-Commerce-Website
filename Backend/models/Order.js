@@ -114,13 +114,13 @@ const orderSchema = new mongoose.Schema(
 
         paymentMethod: {
             type: String,
-            enum: ["COD", "Online"],
+            enum: ["COD", "Online", "Demo"],
             default: "COD"
         },
 
         paymentStatus: {
             type: String,
-            enum: ["Pending", "Paid", "Failed", "Refunded"],
+            enum: ["Pending", "Paid", "Failed", "Refunded", "Simulated"],
             default: "Pending"
         },
 

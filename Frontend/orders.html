@@ -446,7 +446,7 @@
 
 
             const paymentMethod =
-                order.paymentMethod ||
+                (order.paymentMethod === "Demo" ? "Demo payment" : order.paymentMethod) ||
                 "N/A";
 
             const paymentStatus =
