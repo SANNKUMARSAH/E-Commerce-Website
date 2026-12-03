@@ -4,11 +4,14 @@ services:
     runtime: node
     plan: free
     buildCommand: npm --prefix Backend ci --omit=dev
-    startCommand: npm --prefix Backend start
+    startCommand: npm --prefix Backend run seed && npm --prefix Backend start
+    region: singapore
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: SHOP_DEMO_PAYMENTS
+        value: "true"
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET
