@@ -15,6 +15,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const sellerRoutes = require("./routes/sellerRoutes");
 
 // ---------- Required environment variables ----------
 ["MONGO_URI", "JWT_SECRET"].forEach((name) => {
@@ -82,6 +83,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/seller", sellerRoutes);
 // Only serve the storefront directory. API routes retain their own headers.
 const storefrontPolicy = helmet.contentSecurityPolicy({
     directives: {

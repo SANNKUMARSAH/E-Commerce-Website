@@ -62,7 +62,7 @@ function card(product) {
   info.className = "product-info";
   const label = document.createElement("p");
   label.className = "category-label";
-  label.textContent = product.category;
+  label.textContent = product.sellerName ? product.category + " · " + product.sellerName : product.category;
   const heading = document.createElement("h3");
   const title = document.createElement("a");
   title.href = link.href;

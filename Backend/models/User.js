@@ -28,9 +28,12 @@ const userSchema = new mongoose.Schema(
             minlength: 6
         },
 
+        sellerShop: { type: String, trim: true, maxlength: 80, default: "" },
+        sellerApplication: { type: String, enum: ["", "pending", "approved"], default: "" },
+
         role: {
             type: String,
-            enum: ["user", "admin"],
+            enum: ["user", "admin", "seller"],
             default: "user"
         }
     },

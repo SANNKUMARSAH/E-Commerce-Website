@@ -31,6 +31,10 @@ Open [the storefront](http://localhost:5000). Register a customer, add a product
 
 Prices and stock are checked on the server at checkout. The server restores stock when an eligible order is cancelled. Orders with an online payment underway or already paid require support to handle cancellation and any refund.
 
+## Marketplace seller workflow
+
+A signed-in customer can apply from **Sell on ShopEase**. Approve the application from the admin order desk. The seller can then add, edit, and hide their own listings. Active listings appear in the catalog, and MongoDB stores seller ownership, applications, and stock. Checkout collects payment for the store; seller payouts and settlement are separate from this workflow.
+
 ## Hosting
 
 Deploy the repository as one Node web service. Build with `npm --prefix Backend ci --omit=dev` and start with `npm --prefix Backend start`. Express serves both the storefront and API. Configure the database and secrets in the host's environment, and run the seed command against the target database once. The service health endpoint is `/api/health`.

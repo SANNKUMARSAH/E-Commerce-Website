@@ -63,6 +63,10 @@
     </section>
 
     <section class="card">
+      <h2>Seller applications</h2>
+      <div id="seller-applications">Loading applications…</div>
+    </section>
+    <section class="card">
       <h2>Add product</h2>
       <form id="addForm">
         <label>Name <input name="name" required></label>
@@ -129,6 +133,37 @@
 
   const orderFilter = document.getElementById("orderFilter");
   orderFilter.addEventListener("change", loadOrders);
+
+  async function loadSellerApplications() {
+    const list = document.getElementById("seller-applications");
+    try {
+      const { applicants } = await api("/api/seller/applications");
+      list.replaceChildren();
+      if (!applicants.length) list.textContent = "No pending applications.";
+      for (const applicant of applicants) {
+        const entry = document.createElement("p");
+        entry.textContent = applicant.sellerShop + " · " + applicant.name + " ";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Approve seller";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await api("/api/seller/applications/" + encodeURIComponent(applicant._id) + "/approve", { method: "POST" });
+            show("Seller approved.", true);
+            await loadSellerApplications();
+          } catch (error) {
+            show(error.message, false);
+            button.disabled = false;
+          }
+        });
+        entry.append(button);
+        list.append(entry);
+      }
+    } catch (error) {
+      list.textContent = error.message;
+    }
+  }
 
   async function loadOrders() {
     const body = document.getElementById("orderRows");
@@ -269,6 +304,7 @@
     document.getElementById("app").style.display = "grid";
     loadProducts();
     loadOrders();
+    loadSellerApplications();
   }
 
 </script>

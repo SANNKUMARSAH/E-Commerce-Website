@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 
 const productSchema = new mongoose.Schema(
     {
+        seller: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true, default: null },
+        sellerName: { type: String, trim: true, default: "" },
+
         name: {
             type: String,
             required: true,

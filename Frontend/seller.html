@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seller workspace · ShopEase</title>
+  <link rel="stylesheet" href="storefront.css">
+  <script src="config.js" defer></script>
+  <script src="seller.js" defer></script>
+</head>
+<body>
+  <header class="site-head"><nav class="wrap header-content" aria-label="Main navigation">
+    <a class="wordmark" href="index.html">Shop<span>Ease</span></a>
+    <div class="main-links"><a href="products.html">Catalog</a><a href="orders.html">My orders</a></div>
+  </nav></header>
+  <main class="wrap catalog-page seller-page">
+    <h1>Seller workspace</h1>
+    <p id="seller-message" role="status">Loading account…</p>
+    <p id="seller-login" hidden><a href="login.html" class="primary">Sign in</a></p>
+    <section class="seller-panel" id="application" hidden>
+      <h2>Apply to sell</h2>
+      <form id="application-form" class="seller-form">
+        <label>Shop name <input name="shopName" required minlength="3" maxlength="80"></label>
+        <div><button type="submit" class="primary">Submit application</button></div>
+      </form>
+    </section>
+    <section class="seller-panel" id="inventory" hidden>
+      <div class="section-heading"><h2>My listings</h2><button type="button" id="add-listing" class="secondary">Add listing</button></div>
+      <form id="listing" class="seller-form" hidden>
+        <label>Product name <input name="name" required maxlength="100"></label>
+        <label>Category <input name="category" required maxlength="50"></label>
+        <label>Price (₹) <input name="price" type="number" min="0.01" max="1000000" step="0.01" required></label>
+        <label>Stock <input name="stock" type="number" min="0" max="100000" step="1" required></label>
+        <label>Image path or HTTPS URL <input name="image" required maxlength="500" placeholder="image/backpack.jpg"></label>
+        <label>Short description <input name="shortDescription" required maxlength="220"></label>
+        <label class="full">Description <textarea name="description" required maxlength="3000"></textarea></label>
+        <label class="full toggle"><input name="isActive" type="checkbox" checked>Visible in the catalog</label>
+        <div class="full"><button type="submit" class="primary">Save listing</button> <button type="button" id="cancel-listing" class="secondary">Cancel</button></div>
+      </form>
+      <div id="inventory-rows"></div>
+    </section>
+  </main>
+</body>
+</html>
