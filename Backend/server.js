@@ -15,6 +15,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const fulfillmentRoutes = require("./routes/fulfillmentRoutes");
 const sellerRoutes = require("./routes/sellerRoutes");
 
 // ---------- Required environment variables ----------
@@ -84,6 +85,7 @@ app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/seller", sellerRoutes);
+app.use("/api/fulfillment", fulfillmentRoutes);
 // Only serve the storefront directory. API routes retain their own headers.
 const storefrontPolicy = helmet.contentSecurityPolicy({
     directives: {

@@ -3,6 +3,7 @@ const protect = require("../middleware/authMiddleware");
 const admin = require("../middleware/adminMiddleware");
 const User = require("../models/User");
 const Product = require("../models/Product");
+const Order = require("../models/Order");
 const { isValidObjectId } = require("mongoose");
 
 router.use(protect);
@@ -39,6 +40,20 @@ router.post("/applications/:id/approve", admin, async (req, res) => {
     );
     if (!result.modifiedCount) return res.status(409).json({ message: "There is no open application for this account." });
     return res.json({ success: true });
+});
+
+router.get("/settlements", async (req, res) => {
+    const seller = await User.findOne({ _id: req.user.id, role: "seller" }).select("_id");
+    if (!seller) return res.status(403).json({ message: "Approved seller access is required." });
+    const settlements = await Order.aggregate([
+        { $match: { "settlements.seller": seller._id } },
+        { $unwind: "$settlements" },
+        { $match: { "settlements.seller": seller._id } },
+        { $sort: { "settlements.recordedAt": -1 } },
+        { $limit: 100 },
+        { $project: { amount: "$settlements.amount", reference: "$settlements.reference", recordedAt: "$settlements.recordedAt" } }
+    ]);
+    return res.json({ settlements });
 });
 
 router.use("/products", async (req, res, next) => {

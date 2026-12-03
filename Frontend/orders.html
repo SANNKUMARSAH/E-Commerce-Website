@@ -95,6 +95,8 @@
             color: #666;
         }
 
+        .order-service { padding: 10px 0; }
+        .order-service p:empty { display: none; }
         .order-footer {
             border-top: 1px solid #eee;
             margin-top: 18px;
@@ -463,6 +465,9 @@
                 !isCancelled;
 
 
+            const canReturn = status === "Delivered" && !order.returnCase?.status &&
+                Date.now() < new Date(order.deliveredAt || order.updatedAt).getTime() + 7 * 86400000;
+
             const total =
                 order.totalAmount ??
                 order.total ??
@@ -527,6 +532,14 @@
 
                     </div>
 
+
+                    <div class="order-service">
+                        ${order.shipment?.awb ? `<button type="button" class="cancel-btn" onclick="shipmentInfo('${orderId}')">Track shipment</button>` : ""}
+                        ${canReturn ? `<button type="button" class="cancel-btn" onclick="requestReturn('${orderId}')">Request return</button>` : ""}
+                        ${order.returnCase?.status ? `<p>Return: ${window.escapeMarkup(order.returnCase.status)}</p>` : ""}
+                        ${order.refund?.status ? `<p>Refund: ${window.escapeMarkup(order.refund.status)}</p>` : ""}
+                        <p id="tracking-${orderId}" role="status"></p>
+                    </div>
 
                     <div
                         class="order-footer"
@@ -708,6 +721,38 @@
         // ==========================================
         // CANCEL ORDER
         // ==========================================
+
+        async function orderService(id, path, options = {}) {
+            const response = await fetch(window.API_BASE + "/api/fulfillment/" + encodeURIComponent(id) + path, {
+                ...options,
+                headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("token") }
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Request failed.");
+            return data;
+        }
+
+        async function shipmentInfo(id) {
+            const result = document.getElementById("tracking-" + id);
+            result.textContent = "Loading tracking…";
+            try {
+                const info = await orderService(id, "/tracking");
+                result.textContent = [info.shipment.courier + " · " + info.shipment.awb, info.status, info.activity, info.updated].filter(Boolean).join(" · ");
+            } catch (error) {
+                result.textContent = error.message;
+            }
+        }
+
+        async function requestReturn(id) {
+            const reason = prompt("Why are you returning this full order? (5–400 characters)")?.trim();
+            if (!reason) return;
+            try {
+                await orderService(id, "/return", { method: "POST", body: JSON.stringify({ reason }) });
+                await loadOrders();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
 
         async function cancelOrder(orderId) {
 

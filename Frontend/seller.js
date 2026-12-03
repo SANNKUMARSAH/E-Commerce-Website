@@ -85,6 +85,26 @@ listing.addEventListener("submit", event => submit(event, async fields => {
     await loadListings();
 }));
 
+async function loadSettlements() {
+    const panel = document.querySelector("#settlement-panel");
+    const rows = document.querySelector("#settlement-rows");
+    panel.hidden = false;
+    try {
+        const { settlements } = await sellerApi("/settlements");
+        rows.replaceChildren();
+        if (!settlements.length) rows.textContent = "No settlements recorded yet.";
+        const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+        for (const item of settlements) {
+            const row = document.createElement("p");
+            row.textContent = format.format(item.amount) + " · " + item.reference + " · " +
+                new Date(item.recordedAt).toLocaleDateString("en-IN");
+            rows.append(row);
+        }
+    } catch (error) {
+        rows.textContent = error.message;
+    }
+}
+
 async function initSeller() {
     if (!sellerToken) {
         notice.textContent = "Sign in with a ShopEase account to manage a shop.";
@@ -96,7 +116,7 @@ async function initSeller() {
         if (user.role === "seller") {
             inventory.hidden = false;
             notice.textContent = user.sellerShop;
-            await loadListings();
+            await Promise.all([loadListings(), loadSettlements()]);
         } else if (user.sellerApplication === "pending") {
             notice.textContent = "Your application is awaiting administrator approval.";
         } else if (user.role === "admin") {

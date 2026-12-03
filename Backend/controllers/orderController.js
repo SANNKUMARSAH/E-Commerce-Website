@@ -61,7 +61,7 @@ const createOrder = async (req, res) => {
                 const linePaise = pricePaise * quantity;
                 subtotalPaise += linePaise;
                 orderItems.push({
-                    product: product._id, name: product.name, image: product.image,
+                    product: product._id, seller: product.seller || null, name: product.name, image: product.image,
                     price: pricePaise / 100, quantity, subtotal: linePaise / 100
                 });
             }
@@ -91,7 +91,7 @@ const getMyOrders = async (req, res) => {
         const orders = await Order.find({
             user: req.user.userId
         })
-            .populate("orderItems.product")
+            .select("-settlements").populate("orderItems.product")
             .sort({ createdAt: -1 });
 
         res.status(200).json({
@@ -121,7 +121,7 @@ const getOrderById = async (req, res) => {
         const order = await Order.findOne({
             _id: req.params.id,
             user: req.user.userId
-        }).populate("orderItems.product");
+        }).select("-settlements").populate("orderItems.product");
 
         if (!order) {
             return res.status(404).json({

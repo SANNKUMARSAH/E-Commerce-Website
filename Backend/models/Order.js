@@ -8,6 +8,8 @@ const orderItemSchema = new mongoose.Schema(
             required: true
         },
 
+        seller: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+
         name: {
             type: String,
             required: true
@@ -135,6 +137,29 @@ const orderSchema = new mongoose.Schema(
             ],
             default: "Pending"
         },
+
+        deliveredAt: Date,
+        shipment: {
+            courier: { type: String, maxlength: 60 },
+            awb: { type: String, maxlength: 35 }
+        },
+        returnCase: {
+            status: { type: String, enum: ["Requested", "Approved", "Rejected", "Received"] },
+            reason: { type: String, maxlength: 400 },
+            requestedAt: Date,
+            receivedAt: Date
+        },
+        refund: {
+            id: String,
+            status: { type: String, enum: ["pending", "processed", "failed"] }
+        },
+        settlements: [{
+            _id: false,
+            seller: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+            amount: { type: Number, required: true, min: 0 },
+            reference: { type: String, required: true, maxlength: 80 },
+            recordedAt: { type: Date, required: true }
+        }],
 
         paymentId: {
             type: String,

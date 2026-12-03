@@ -33,11 +33,17 @@ Prices and stock are checked on the server at checkout. The server restores stoc
 
 ## Marketplace seller workflow
 
-A signed-in customer can apply from **Sell on ShopEase**. Approve the application from the admin order desk. The seller can then add, edit, and hide their own listings. Active listings appear in the catalog, and MongoDB stores seller ownership, applications, and stock. Checkout collects payment for the store; seller payouts and settlement are separate from this workflow.
+A signed-in customer can apply from **Sell on ShopEase**. Approve the application from the admin order desk. The seller can then add, edit, and hide their own listings. Active listings appear in the catalog, and MongoDB stores seller ownership, applications, and stock. Checkout collects payment for the store. After collection, delivery, and the seven-day return window, the admin can record the external transfer reference for each seller. The seller workspace displays recorded settlements. Automated bank transfers, commissions, and seller onboarding with a payout provider require separate configuration and integration.
+
+## Returns, refunds and shipping
+
+- Customers can request a full-order return within seven days of delivery. Admins can approve, reject or mark a return received. Receiving a return restores the inventory once.
+- A received return paid online can be refunded through Razorpay from the admin desk. Pending provider refunds can be checked from the same screen. Cash refunds are handled outside the app.
+- Admins can attach a courier and AWB to an order. Customers see the courier, AWB and order status. Set `SHIPROCKET_API_TOKEN` to enable Shiprocket tracking lookups for shipments labeled Shiprocket. Booking shipments and printing courier labels are managed outside the app.
 
 ## Hosting
 
-Deploy the repository as one Node web service. Build with `npm --prefix Backend ci --omit=dev` and start with `npm --prefix Backend start`. Express serves both the storefront and API. Configure the database and secrets in the host's environment, and run the seed command against the target database once. The service health endpoint is `/api/health`.
+The root `render.yaml` defines one Node web service. Import the repository as a Render Blueprint and supply `MONGO_URI` at setup. Render generates `JWT_SECRET`. Deploy the repository as one Node web service. Build with `npm --prefix Backend ci --omit=dev` and start with `npm --prefix Backend start`. Express serves both the storefront and API. Configure the database and secrets in the host's environment, and run the seed command against the target database once. The service health endpoint is `/api/health`.
 
 Razorpay is optional. Start with test credentials and verify a full payment in test mode before accepting money. Online payment is enabled at checkout only when server credentials are configured. Cash on delivery works with the payment settings left empty.
 

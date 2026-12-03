@@ -44,7 +44,7 @@ async function updateOrderStatus(req, res) {
 
     const updated = await Order.findOneAndUpdate(
         { _id: id, orderStatus: order.orderStatus, paymentStatus: order.paymentStatus },
-        { $set: { orderStatus: status } },
+        { $set: { orderStatus: status, ...(status === "Delivered" ? { deliveredAt: new Date() } : {}) } },
         { returnDocument: "after", runValidators: true }
     );
     if (!updated) return res.status(409).json({ success: false, message: "Order changed. Refresh and try again." });

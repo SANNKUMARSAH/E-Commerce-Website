@@ -32,6 +32,9 @@
     .orders-head p { color:#536159; font-size:14px; }
     select { font:inherit; padding:7px; border-radius:6px; border:1px solid #cbd5cf; background:#fff; }
     #orderRows td { white-space:nowrap; }
+    #orderRows .order-actions { white-space:normal; min-width:180px; }
+    .order-actions button { margin:2px 4px 2px 0; }
+    .order-actions small { max-width:30ch; overflow-wrap:anywhere; }
     #orderRows small { display:block; color:#536159; }
     #msg { display: none; padding: 10px 14px; border-radius: 8px; font-size: 14px; }
     #msg.ok { display: block; background: #d4edda; color: #155724; }
@@ -188,28 +191,84 @@
         row.insertCell().textContent = order.paymentMethod + " · " + order.paymentStatus;
         row.insertCell().textContent = order.orderStatus;
         const action = row.insertCell();
-        if (!order.nextStatus) {
-          action.textContent = order.paymentMethod === "Online" && order.paymentStatus !== "Paid" && order.orderStatus !== "Cancelled"
-            ? "Awaiting payment" : "—";
-          continue;
+        action.className = "order-actions";
+        const endpoint = "/api/fulfillment/" + encodeURIComponent(order._id);
+
+        function addAction(label, run) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+              if (await run() === false) return;
+              show("Order updated.", true);
+              await loadOrders();
+            } catch (error) {
+              show(error.message, false);
+            } finally {
+              button.disabled = false;
+            }
+          });
+          action.append(button);
         }
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = "Mark " + order.nextStatus.toLowerCase();
-        button.addEventListener("click", async () => {
-          button.disabled = true;
-          try {
-            await api("/api/admin/orders/" + encodeURIComponent(order._id) + "/status", {
-              method: "PATCH", body: JSON.stringify({ status: order.nextStatus })
-            });
-            show("Order status updated.", true);
-            await loadOrders();
-          } catch (error) {
-            show(error.message, false);
-            button.disabled = false;
+
+        const command = (path, method = "POST", payload) =>
+          api(endpoint + path, { method, body: payload ? JSON.stringify(payload) : undefined });
+        if (order.nextStatus) addAction("Mark " + order.nextStatus.toLowerCase(), () =>
+          api("/api/admin/orders/" + encodeURIComponent(order._id) + "/status", {
+            method: "PATCH", body: JSON.stringify({ status: order.nextStatus })
+          }));
+        if (!["Cancelled", "Delivered"].includes(order.orderStatus)) {
+          addAction(order.shipment?.awb ? "Edit tracking" : "Add tracking", async () => {
+            const courier = prompt("Courier name (use Shiprocket for live Shiprocket tracking)", order.shipment?.courier || "Shiprocket")?.trim();
+            if (!courier) return false;
+            const awb = prompt("Shipment AWB number", order.shipment?.awb || "")?.trim();
+            if (!awb) return false;
+            return command("/shipment", "PATCH", { courier, awb });
+          });
+        }
+        if (order.returnCase?.status) {
+          const summary = document.createElement("small");
+          summary.textContent = "Return " + order.returnCase.status + " · " + order.returnCase.reason;
+          action.append(summary);
+        }
+        if (order.returnCase?.status === "Requested") {
+          for (const status of ["Approved", "Rejected"]) {
+            addAction(status === "Approved" ? "Approve return" : "Reject return", () => command("/return", "PATCH", { status }));
           }
-        });
-        action.append(button);
+        }
+        if (order.returnCase?.status === "Approved") {
+          addAction("Mark return received", () => confirm("Record receipt and restore stock for the full order?") ?
+            command("/return", "PATCH", { status: "Received" }) : false);
+        }
+        if (order.returnCase?.status === "Received" && order.paymentMethod === "Online" && order.paymentStatus === "Paid") {
+          addAction(order.refund?.id ? "Check refund status" : "Request full refund", () =>
+            order.refund?.id || confirm("Request a full Razorpay refund of ₹" + order.totalAmount + "?") ? command("/refund") : false);
+        }
+        if (order.refund?.status) {
+          const status = document.createElement("small");
+          status.textContent = "Razorpay refund: " + order.refund.status;
+          action.append(status);
+        }
+        if (order.orderStatus === "Delivered" && order.paymentMethod === "COD" && order.paymentStatus === "Pending") {
+          addAction("Record COD collection", () => confirm("Confirm that the order payment was collected?") ? command("/cod-collected") : false);
+        }
+        const windowClosed = Date.now() >= new Date(order.deliveredAt || order.updatedAt).getTime() + 7 * 86400000;
+        if (order.orderStatus === "Delivered" && order.paymentStatus === "Paid" && windowClosed &&
+            (!order.returnCase?.status || order.returnCase.status === "Rejected")) {
+          const sellers = [...new Set(order.orderItems.map(item => item.seller).filter(Boolean))];
+          for (const seller of sellers) {
+            if (order.settlements.some(entry => entry.seller === seller)) continue;
+            addAction("Record seller settlement", async () => {
+              const items = order.orderItems.filter(item => item.seller === seller);
+              const amount = items.reduce((sum, item) => sum + item.subtotal, 0);
+              const reference = prompt("Enter the transfer reference for ₹" + amount + " already paid for " + items[0].name + ".")?.trim();
+              return reference ? command("/settlements", "POST", { seller, reference }) : false;
+            });
+          }
+        }
+        if (!action.childElementCount) action.textContent = "—";
       }
     } catch (error) {
       body.innerHTML = '<tr><td colspan="6">' + esc(error.message) + '</td></tr>';
