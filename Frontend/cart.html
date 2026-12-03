@@ -931,23 +931,23 @@ function renderCart(items) {
             <div class="cart-item">
 
                 <img
-                    src="${imagePath}"
-                    alt="${product.name}"
+                    src="${window.escapeMarkup(imagePath)}"
+                    alt="${window.escapeMarkup(product.name)}"
                     class="cart-item-image"
-                    onerror="this.src='image/placeholder.jpg'"
+                    onerror="this.onerror=null;this.src='image/laptop.jpg'"
                 >
 
 
                 <div class="cart-item-info">
 
                     <h3>
-                        ${product.name}
+                        ${window.escapeMarkup(product.name)}
                     </h3>
 
 
                     <div class="cart-item-category">
 
-                        ${product.category || ""}
+                        ${window.escapeMarkup(product.category || "")}
 
                     </div>
 

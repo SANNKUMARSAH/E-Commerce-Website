@@ -34,6 +34,8 @@ const protect = (req, res, next) => {
                 decoded._id
         };
 
+        req.user.userId = req.user.id;
+
         if (!req.user.id) {
 
             return res.status(401).json({

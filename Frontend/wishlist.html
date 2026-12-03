@@ -502,12 +502,12 @@ function renderWishlist(items) {
                         >
 
                             <img
-                                src="${productImage}"
+                                src="${window.escapeMarkup(productImage)}"
                                 alt="${escapeHTML(productName)}"
 
                                 onerror="
                                     this.onerror=null;
-                                    this.src='image/placeholder.jpg';
+                                    this.src='image/laptop.jpg';
                                 "
                             >
 

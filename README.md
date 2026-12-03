@@ -1,85 +1,45 @@
-# 🛒 ShopEase – E-Commerce Website
+# ShopEase
 
-Full-stack e-commerce app with user accounts, cart, wishlist, orders, online payments (Razorpay) and an admin page.
-
-**Live demo:** _add your Vercel link here_  
-**API:** _add your Render link here_  
-**Demo admin login:** _add a demo email/password here (do not reuse a real password)_
-
-## Features
-- Sign up / login with JWT authentication and hashed passwords
-- Product listing, search, categories and product details
-- Cart and wishlist (saved per user)
-- Checkout with **Cash on Delivery** or **online payment (UPI / card / net banking via Razorpay)**
-- Server-side payment signature verification
-- My Orders with order cancellation (stock is restored)
-- Atomic stock handling (prevents overselling)
-- Admin page (`/admin.html`) to add, update and remove products (admin role enforced on the server)
-- Security basics: Helmet, CORS allow-list, rate limiting on login/signup
-
-## Tech stack
-| Layer | Technology |
-|---|---|
-| Frontend | HTML, CSS, vanilla JavaScript |
-| Backend | Node.js, Express |
-| Database | MongoDB (Mongoose) |
-| Auth | JWT, bcrypt |
-| Payments | Razorpay (test mode) |
-
-## Project structure
-```
-Backend/    API: models, controllers, routes, middleware, scripts/seed.js
-Frontend/   Static site: HTML pages, style.css, config.js, payment.js, image/
-```
+A full-stack storefront for electronics, computers and everyday gear. Customers can browse the catalog, save items to a wishlist, add products to their cart and track orders. Store admins manage the product catalog and advance orders through fulfillment.
 
 ## Run locally
-**1. Backend**
+
+Install Node.js 22 or later and connect to a MongoDB replica set (MongoDB Atlas also works). Order creation and cancellation use transactions so that order, cart and stock changes commit together.
+
 ```bash
 cd Backend
-npm install
-cp .env.example .env        # fill in MONGO_URI, JWT_SECRET, Razorpay test keys
-npm run seed                # creates admin user + demo products
-npm run dev                 # http://localhost:5000
+npm ci
 ```
-**2. Frontend**  
-Open `Frontend/index.html` with the VS Code *Live Server* extension (port 5500).  
-`config.js` automatically uses `http://localhost:5000` when running on localhost.
 
-## Environment variables (`Backend/.env`)
-See `Backend/.env.example`. Never commit your real `.env`.
+Create `Backend/.env` from [the example](Backend/.env.example), then configure `MONGO_URI`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Leave the payment variables empty for a cash-on-delivery demo.
 
-## Deploy (free tier)
-**Database – MongoDB Atlas**
-1. Create a free cluster, add a database user, and allow network access (`0.0.0.0/0` for a demo).
-2. Copy the connection string into `MONGO_URI`.
+```bash
+npm run seed
+npm start
+```
 
-**Backend – Render**
-1. New → Web Service → connect the GitHub repo.
-2. Root Directory: `Backend` · Build: `npm install` · Start: `npm start`
-3. Add all variables from `.env.example`. Set `NODE_ENV=production`.
-4. After the frontend is live, set `CLIENT_URL` to the Vercel URL (no trailing slash).
-5. Run the seed once (Render Shell, or locally with the Atlas `MONGO_URI`): `npm run seed`
+Open [the storefront](http://localhost:5000). Register a customer, add a product, and place a cash-on-delivery order. Sign in with the seeded admin account and open [the admin order desk](http://localhost:5000/admin.html) to manage fulfillment.
 
-**Frontend – Vercel**
-1. Import the repo, set **Root Directory** to `Frontend`, framework preset **Other** (no build command).
-2. Open `Frontend/config.js` and replace `https://YOUR-BACKEND-NAME.onrender.com` with your Render URL, then push.
+## Store workflows
 
-> Render's free plan sleeps after inactivity, so the first request can take 30–60 seconds.
+| Customer | Store admin |
+| --- | --- |
+| Search, filter and sort the live catalog | Add, update prices and stock, or archive products |
+| Use cart and wishlist across sessions | Filter recent orders by status |
+| Check out and see order history | Confirm, process, ship and mark orders delivered |
+| Cancel eligible orders before shipment | View payment and fulfillment status |
 
-## Test online payment
-Use Razorpay **test mode** keys. Test card: `4111 1111 1111 1111`, any future expiry, any CVV. Test UPI ID: `success@razorpay`.
+Prices and stock are checked on the server at checkout. The server restores stock when an eligible order is cancelled. Orders with an online payment underway or already paid require support to handle cancellation and any refund.
 
-## API overview
-| Method | Route | Access |
-|---|---|---|
-| POST | `/api/auth/register`, `/api/auth/login` | Public |
-| GET | `/api/auth/me` | User |
-| GET | `/api/products`, `/api/products/:id` | Public |
-| POST / PUT / DELETE | `/api/products` | **Admin** |
-| GET / POST / PUT / DELETE | `/api/cart` | User |
-| GET / POST / DELETE | `/api/wishlist` | User |
-| POST / GET / PUT | `/api/orders`, `/api/orders/:id/cancel` | User |
-| POST | `/api/payment/create`, `/api/payment/verify` | User |
+## Hosting
 
-## Screenshots
-_Add 3–4 screenshots here (home, product page, checkout, admin)._
+Deploy the repository as one Node web service. Build with `npm --prefix Backend ci --omit=dev` and start with `npm --prefix Backend start`. Express serves both the storefront and API. Configure the database and secrets in the host's environment, and run the seed command against the target database once. The service health endpoint is `/api/health`.
+
+Razorpay is optional. Start with test credentials and verify a full payment in test mode before accepting money. Online payment is enabled at checkout only when server credentials are configured. Cash on delivery works with the payment settings left empty.
+
+## Structure
+
+- `Frontend/` — Storefront, customer pages, and admin order desk
+- `Backend/` — Express API, MongoDB models, authentication and seed script
+
+**Author** · Sanni Kumar

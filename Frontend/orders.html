@@ -454,8 +454,8 @@
                 status.toLowerCase() === "cancelled";
 
             const canCancel =
-                ["pending", "confirmed", "processing"]
-                    .includes(status.toLowerCase());
+                ["pending", "confirmed", "processing"].includes(status.toLowerCase()) &&
+                paymentStatus !== "Paid" && !order.razorpayOrderId;
 
             const canPay =
                 paymentMethod === "Online" &&
@@ -513,7 +513,7 @@
                         <span
                             class="status"
                         >
-                            ${status}
+                            ${window.escapeMarkup(status)}
                         </span>
 
                     </div>
@@ -545,7 +545,7 @@
 
                             <div class="payment">
                                 Payment:
-                                ${paymentMethod}${paymentStatus ? " (" + paymentStatus + ")" : ""}
+                                ${window.escapeMarkup(paymentMethod)}${window.escapeMarkup(paymentStatus ? " (" + paymentStatus + ")" : "")}
                             </div>
 
                         </div>
@@ -648,8 +648,8 @@
                 >
 
                     <img
-                        src="${imagePath}"
-                        alt="${productName}"
+                        src="${window.escapeMarkup(imagePath)}"
+                        alt="${window.escapeMarkup(productName)}"
                         onerror="this.onerror=null; this.src='image/laptop.jpg';"
                     >
 
@@ -659,7 +659,7 @@
                     >
 
                         <h3>
-                            ${productName}
+                            ${window.escapeMarkup(productName)}
                         </h3>
 
                         <p>

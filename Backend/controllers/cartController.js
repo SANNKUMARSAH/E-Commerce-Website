@@ -9,7 +9,8 @@ const Product = require("../models/Product");
 const addToCart = async (req, res) => {
     try {
 
-        const { productId, quantity = 1 } = req.body;
+        const { productId, quantity: value = 1 } = req.body;
+        const quantity = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
 
         if (!productId) {
             return res.status(400).json({
@@ -18,14 +19,14 @@ const addToCart = async (req, res) => {
             });
         }
 
-        if (quantity < 1) {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
             return res.status(400).json({
                 success: false,
-                message: "Quantity must be at least 1"
+                message: "Quantity must be a positive whole number"
             });
         }
 
-        const product = await Product.findById(productId);
+        const product = await Product.findOne({ _id: productId, isActive: true });
 
         if (!product) {
             return res.status(404).json({
@@ -161,18 +162,19 @@ const updateCartQuantity = async (req, res) => {
     try {
 
         const { productId } = req.params;
-        const { quantity } = req.body;
+        const { quantity: value } = req.body;
+        const quantity = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
 
-        if (!quantity || quantity < 1) {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
 
             return res.status(400).json({
                 success: false,
-                message: "Quantity must be at least 1"
+                message: "Quantity must be a positive whole number"
             });
 
         }
 
-        const product = await Product.findById(productId);
+        const product = await Product.findOne({ _id: productId, isActive: true });
 
         if (!product) {
 

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
@@ -7,184 +8,79 @@ const Product = require("../models/Product");
 // CREATE ORDER
 // ==========================================
 
+class OrderError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
+
+function sendOrderError(res, error) {
+    if (error instanceof OrderError) {
+        return res.status(error.status).json({ success: false, message: error.message });
+    }
+    console.error("Order operation failed:", error.name);
+    return res.status(500).json({ success: false, message: "Unable to update the order. Please try again." });
+}
+
+function normalizeAddress(address) {
+    const shippingAddress = {};
+    for (const [field, length] of Object.entries({ name: 120, phone: 25, address: 300, city: 100, state: 100, pincode: 15 })) {
+        const value = typeof address?.[field] === "string" ? address[field].trim() : "";
+        if (!value || value.length > length) throw new OrderError(400, "Complete shipping address is required.");
+        shippingAddress[field] = value;
+    }
+    return shippingAddress;
+}
+
 const createOrder = async (req, res) => {
     try {
-        const {
-            shippingAddress,
-            paymentMethod = "COD"
-        } = req.body;
-
-        // Check address
-        if (
-            !shippingAddress ||
-            !shippingAddress.name ||
-            !shippingAddress.phone ||
-            !shippingAddress.address ||
-            !shippingAddress.city ||
-            !shippingAddress.state ||
-            !shippingAddress.pincode
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Complete shipping address is required"
-            });
+        const { shippingAddress: address, paymentMethod = "COD" } = req.body || {};
+        const shippingAddress = normalizeAddress(address);
+        if (!["COD", "Online"].includes(paymentMethod)) throw new OrderError(400, "Invalid payment method.");
+        if (paymentMethod === "Online" && !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET)) {
+            throw new OrderError(503, "Online payment is unavailable. Choose cash on delivery.");
         }
 
-        // Check payment method
-        if (!["COD", "Online"].includes(paymentMethod)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid payment method"
-            });
-        }
+        const order = await mongoose.connection.transaction(async session => {
+            const cart = await Cart.findOne({ user: req.user.userId }).session(session);
+            if (!cart?.items.length) throw new OrderError(400, "Your cart is empty.");
 
-        // Get user's cart
-        const cart = await Cart.findOne({
-            user: req.user.userId
-        }).populate("items.product");
-
-        if (!cart || cart.items.length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Your cart is empty"
-            });
-        }
-
-        let subtotal = 0;
-        const orderItems = [];
-
-        // ==========================================
-        // CHECK PRODUCTS & STOCK
-        // ==========================================
-
-        for (const item of cart.items) {
-            const product = item.product;
-
-            if (!product) {
-                return res.status(400).json({
-                    success: false,
-                    message: "One of the products no longer exists"
-                });
-            }
-
-            if (!product.isActive) {
-                return res.status(400).json({
-                    success: false,
-                    message: `${product.name} is no longer available`
-                });
-            }
-
-            if (product.stock < item.quantity) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Only ${product.stock} item(s) available for ${product.name}`
-                });
-            }
-
-            const itemSubtotal = product.price * item.quantity;
-
-            subtotal += itemSubtotal;
-
-            orderItems.push({
-                product: product._id,
-                name: product.name,
-                image: product.image,
-                price: product.price,
-                quantity: item.quantity,
-                subtotal: itemSubtotal
-            });
-        }
-
-        // ==========================================
-        // DELIVERY FEE
-        // ==========================================
-
-        const deliveryFee = subtotal >= 500 ? 0 : 50;
-
-        const totalAmount = subtotal + deliveryFee;
-
-        // ==========================================
-        // RESERVE STOCK (atomic, prevents overselling)
-        // ==========================================
-
-        const reserved = [];
-
-        for (const item of cart.items) {
-            const result = await Product.updateOne(
-                { _id: item.product._id, stock: { $gte: item.quantity } },
-                { $inc: { stock: -item.quantity } }
-            );
-
-            if (result.modifiedCount !== 1) {
-                // Someone else bought it first: undo what we reserved
-                for (const r of reserved) {
-                    await Product.updateOne(
-                        { _id: r.id },
-                        { $inc: { stock: r.quantity } }
-                    );
-                }
-
-                return res.status(400).json({
-                    success: false,
-                    message: `${item.product.name} just went out of stock`
-                });
-            }
-
-            reserved.push({ id: item.product._id, quantity: item.quantity });
-        }
-
-        // ==========================================
-        // CREATE ORDER
-        // ==========================================
-
-        let order;
-
-        try {
-            order = await Order.create({
-                user: req.user.userId,
-                orderItems,
-                shippingAddress,
-                subtotal,
-                deliveryFee,
-                totalAmount,
-                paymentMethod,
-                paymentStatus: "Pending",
-                orderStatus: "Pending"
-            });
-        } catch (createError) {
-            for (const r of reserved) {
-                await Product.updateOne(
-                    { _id: r.id },
-                    { $inc: { stock: r.quantity } }
+            const orderItems = [];
+            let subtotalPaise = 0;
+            for (const { product: id, quantity } of cart.items) {
+                if (!Number.isInteger(quantity) || quantity < 1) throw new OrderError(400, "Invalid cart quantity.");
+                const product = await Product.findOneAndUpdate(
+                    { _id: id, isActive: true, stock: { $gte: quantity } },
+                    { $inc: { stock: -quantity } },
+                    { session }
                 );
+                if (!product) throw new OrderError(409, "An item is no longer available in that quantity. Please review your cart.");
+
+                const pricePaise = Math.round(product.price * 100);
+                const linePaise = pricePaise * quantity;
+                subtotalPaise += linePaise;
+                orderItems.push({
+                    product: product._id, name: product.name, image: product.image,
+                    price: pricePaise / 100, quantity, subtotal: linePaise / 100
+                });
             }
-            throw createError;
-        }
-
-        // ==========================================
-        // CLEAR CART
-        // ==========================================
-
-        cart.items = [];
-        await cart.save();
-
-        res.status(201).json({
-            success: true,
-            message: "Order placed successfully",
-            order
+            const deliveryFee = subtotalPaise >= 50000 ? 0 : 50;
+            const subtotal = subtotalPaise / 100;
+            const [created] = await Order.create([{
+                user: req.user.userId, orderItems, shippingAddress, subtotal, deliveryFee,
+                totalAmount: subtotal + deliveryFee, paymentMethod
+            }], { session });
+            cart.items = [];
+            await cart.save({ session });
+            return created;
         });
 
+        return res.status(201).json({ success: true, message: "Order placed successfully", order });
     } catch (error) {
-        console.error("Create Order Error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Server error",
-            error: process.env.NODE_ENV === "production" ? undefined : error.message
-        });
+        return sendOrderError(res, error);
     }
 };
-
 
 // ==========================================
 // GET MY ORDERS
@@ -257,69 +153,29 @@ const getOrderById = async (req, res) => {
 
 const cancelOrder = async (req, res) => {
     try {
-        const order = await Order.findOne({
-            _id: req.params.id,
-            user: req.user.userId
+        if (!mongoose.isValidObjectId(req.params.id)) throw new OrderError(400, "Invalid order ID.");
+        const order = await mongoose.connection.transaction(async session => {
+            const current = await Order.findOne({ _id: req.params.id, user: req.user.userId }).session(session);
+            if (!current) throw new OrderError(404, "Order not found.");
+            if (current.orderStatus === "Cancelled") return current;
+            if (!["Pending", "Confirmed", "Processing"].includes(current.orderStatus)) {
+                throw new OrderError(409, "This order can no longer be cancelled online.");
+            }
+            if (current.paymentStatus === "Paid" || current.razorpayOrderId) {
+                throw new OrderError(409, "Contact support to cancel an order with an online payment in progress or already paid.");
+            }
+            for (const item of current.orderItems) {
+                await Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } }, { session });
+            }
+            current.orderStatus = "Cancelled";
+            await current.save({ session });
+            return current;
         });
-
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: "Order not found"
-            });
-        }
-
-        // Only certain statuses can be cancelled
-        if (
-            order.orderStatus === "Shipped" ||
-            order.orderStatus === "Out for Delivery" ||
-            order.orderStatus === "Delivered" ||
-            order.orderStatus === "Cancelled"
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "This order cannot be cancelled"
-            });
-        }
-
-        // Restore stock
-        for (const item of order.orderItems) {
-            await Product.findByIdAndUpdate(
-                item.product,
-                {
-                    $inc: {
-                        stock: item.quantity
-                    }
-                }
-            );
-        }
-
-        order.orderStatus = "Cancelled";
-
-        // If payment was already made
-        if (order.paymentStatus === "Paid") {
-            order.paymentStatus = "Refunded";
-        }
-
-        await order.save();
-
-        res.status(200).json({
-            success: true,
-            message: "Order cancelled successfully",
-            order
-        });
-
+        return res.json({ success: true, message: "Order cancelled successfully", order });
     } catch (error) {
-        console.error("Cancel Order Error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Server error",
-            error: process.env.NODE_ENV === "production" ? undefined : error.message
-        });
+        return sendOrderError(res, error);
     }
 };
-
 
 module.exports = {
     createOrder,

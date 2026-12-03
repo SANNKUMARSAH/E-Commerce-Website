@@ -533,7 +533,7 @@
                         <input
                             type="radio"
                             name="paymentMethod"
-                            value="Online"
+                            value="Online" disabled
                         >
 
                         <div>
@@ -542,7 +542,7 @@
                             </div>
 
                             <div class="payment-description">
-                                Pay securely with UPI, card or net banking (Razorpay)
+                                Online payment is unavailable. Cash on delivery is enabled.
                             </div>
                         </div>
 
@@ -665,6 +665,17 @@
     <script>
 
         const API_URL = window.API_BASE;
+
+        fetch(API_URL + "/api/payment/status")
+            .then(response => response.ok ? response.json() : null)
+            .then(config => {
+                if (!config?.onlinePayment) return;
+                const online = document.querySelector('input[value="Online"]');
+                online.disabled = false;
+                online.closest("label").querySelector(".payment-description").textContent =
+                    "Pay by UPI, card or net banking through Razorpay.";
+            })
+            .catch(() => { /* Cash on delivery remains available. */ });
 
         const token = localStorage.getItem("token");
 
@@ -792,15 +803,15 @@
                 productDiv.innerHTML = `
 
                     <img
-                        src="${product.image}"
-                        alt="${product.name}"
-                        onerror="this.src='image/placeholder.jpg'"
+                        src="${window.escapeMarkup(product.image)}"
+                        alt="${window.escapeMarkup(product.name)}"
+                        onerror="this.onerror=null;this.src='image/laptop.jpg'"
                     >
 
                     <div class="product-info">
 
                         <div class="product-name">
-                            ${product.name}
+                            ${window.escapeMarkup(product.name)}
                         </div>
 
                         <div class="product-qty">

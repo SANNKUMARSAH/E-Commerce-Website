@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const path = require("node:path");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -40,15 +41,16 @@ const allowedOrigins = (
     .filter(Boolean);
 
 app.use(
-    cors({
+    (req, res, next) => cors({
         origin(origin, callback) {
             // Allow tools like Postman (no origin) and listed frontends
-            if (!origin || allowedOrigins.includes(origin)) {
+            if (!origin || allowedOrigins.includes(origin) ||
+                origin === `https://${req.get("host")}` || origin === `http://${req.get("host")}`) {
                 return callback(null, true);
             }
             callback(new Error("Not allowed by CORS"));
         }
-    })
+    })(req, res, next)
 );
 
 app.use(express.json({ limit: "1mb" }));
@@ -69,10 +71,6 @@ app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
 
 // ---------- Routes ----------
-app.get("/", (req, res) => {
-    res.json({ success: true, message: "ShopEase API is running" });
-});
-
 app.get("/api/health", (req, res) => {
     res.json({ success: true, message: "OK" });
 });
@@ -84,6 +82,22 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
+// Only serve the storefront directory. API routes retain their own headers.
+const storefrontPolicy = helmet.contentSecurityPolicy({
+    directives: {
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com"],
+        scriptSrcAttr: ["'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "https:"],
+        frameSrc: ["https://*.razorpay.com"],
+        connectSrc: ["'self'", "https://*.razorpay.com"],
+        upgradeInsecureRequests: null
+    }
+});
+const serveStorefront = express.static(path.resolve(__dirname, "../Frontend"), { dotfiles: "deny" });
+app.use((req, res, next) => {
+    if (req.path === "/api" || req.path.startsWith("/api/")) return next();
+    storefrontPolicy(req, res, () => serveStorefront(req, res, next));
+});
 // ---------- 404 ----------
 app.use((req, res) => {
     res.status(404).json({ success: false, message: "API route not found" });

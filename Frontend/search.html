@@ -43,39 +43,26 @@
 
             <h1>Search Products</h1>
 
-            <div class="search-box">
+            <form class="search-box" action="products.html" method="get">
 
                 <input
                     type="text"
-                    id="searchInput"
+                    id="searchInput" name="q" aria-label="Search products" required
                     placeholder="Search products..."
                 >
 
-                <button type="button" onclick="searchProducts()">
+                <button type="submit">
                     Search
                 </button>
 
-            </div>
-
-            <div id="searchResults"></div>
+            </form>
 
         </section>
 
     </main>
 
 
-    <script>
 
-        function searchProducts() {
-
-            const searchValue =
-                document.getElementById("searchInput").value;
-
-            console.log("Searching for:", searchValue);
-
-        }
-
-    </script>
 
 </body>
 </html>

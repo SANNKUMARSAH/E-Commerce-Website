@@ -27,6 +27,12 @@
     td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
     td input { width: 90px; padding: 6px; }
     .table-wrap { overflow-x: auto; }
+    .orders-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .orders-head h2 { margin-bottom:3px; }
+    .orders-head p { color:#536159; font-size:14px; }
+    select { font:inherit; padding:7px; border-radius:6px; border:1px solid #cbd5cf; background:#fff; }
+    #orderRows td { white-space:nowrap; }
+    #orderRows small { display:block; color:#536159; }
     #msg { display: none; padding: 10px 14px; border-radius: 8px; font-size: 14px; }
     #msg.ok { display: block; background: #d4edda; color: #155724; }
     #msg.err { display: block; background: #f8d7da; color: #721c24; }
@@ -42,7 +48,19 @@
   </header>
 
   <main id="app" style="display:none">
-    <div id="msg"></div>
+    <div id="msg" role="status"></div>
+    <section class="card">
+      <div class="orders-head"><div><h2>Order desk</h2><p>Review the latest orders and advance fulfillment.</p></div>
+        <label>Order status <select id="orderFilter">
+          <option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Processing</option>
+          <option>Shipped</option><option>Out for Delivery</option><option>Delivered</option><option>Cancelled</option>
+        </select></label>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Fulfillment</th><th>Next step</th></tr></thead>
+        <tbody id="orderRows"><tr><td colspan="6">Loading orders…</td></tr></tbody>
+      </table></div>
+    </section>
 
     <section class="card">
       <h2>Add product</h2>
@@ -82,15 +100,6 @@
 
   try { user = JSON.parse(localStorage.getItem("user") || "null"); } catch (e) {}
 
-  // Only the UI is hidden here. The real protection is on the server.
-  if (!token || !user || user.role !== "admin") {
-    alert("Admin login required.");
-    window.location.href = "login.html";
-  } else {
-    document.getElementById("app").style.display = "grid";
-    loadProducts();
-  }
-
   const msg = document.getElementById("msg");
 
   function show(text, ok) {
@@ -102,7 +111,7 @@
   function esc(v) {
     const d = document.createElement("div");
     d.textContent = v == null ? "" : String(v);
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   async function api(path, options) {
@@ -116,6 +125,60 @@
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || "Request failed");
     return data;
+  }
+
+  const orderFilter = document.getElementById("orderFilter");
+  orderFilter.addEventListener("change", loadOrders);
+
+  async function loadOrders() {
+    const body = document.getElementById("orderRows");
+    const status = document.getElementById("orderFilter").value;
+    try {
+      const data = await api("/api/admin/orders?" + new URLSearchParams(status ? { status } : {}));
+      if (status !== orderFilter.value) return;
+      body.replaceChildren();
+      if (!data.orders.length) {
+        body.innerHTML = '<tr><td colspan="6">No matching orders.</td></tr>';
+        return;
+      }
+      for (const order of data.orders) {
+        const row = body.insertRow();
+        const ref = row.insertCell();
+        ref.textContent = "#" + order._id.slice(-8).toUpperCase();
+        const date = document.createElement("small");
+        date.textContent = new Date(order.createdAt).toLocaleDateString("en-IN");
+        ref.append(date);
+        row.insertCell().textContent = order.shippingAddress?.name || "Customer";
+        row.insertCell().textContent = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(order.totalAmount);
+        row.insertCell().textContent = order.paymentMethod + " · " + order.paymentStatus;
+        row.insertCell().textContent = order.orderStatus;
+        const action = row.insertCell();
+        if (!order.nextStatus) {
+          action.textContent = order.paymentMethod === "Online" && order.paymentStatus !== "Paid" && order.orderStatus !== "Cancelled"
+            ? "Awaiting payment" : "—";
+          continue;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Mark " + order.nextStatus.toLowerCase();
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await api("/api/admin/orders/" + encodeURIComponent(order._id) + "/status", {
+              method: "PATCH", body: JSON.stringify({ status: order.nextStatus })
+            });
+            show("Order status updated.", true);
+            await loadOrders();
+          } catch (error) {
+            show(error.message, false);
+            button.disabled = false;
+          }
+        });
+        action.append(button);
+      }
+    } catch (error) {
+      body.innerHTML = '<tr><td colspan="6">' + esc(error.message) + '</td></tr>';
+    }
   }
 
   async function loadProducts() {
@@ -198,6 +261,16 @@
     localStorage.removeItem("token");
     localStorage.removeItem("user");
   });
+  // Only the UI is hidden here. The real protection is on the server.
+  if (!token || !user || user.role !== "admin") {
+    alert("Admin login required.");
+    window.location.href = "login.html";
+  } else {
+    document.getElementById("app").style.display = "grid";
+    loadProducts();
+    loadOrders();
+  }
+
 </script>
 </body>
 </html>

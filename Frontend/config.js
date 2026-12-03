@@ -1,10 +1,6 @@
-// ==========================================
-// API CONFIG
-// Local development uses localhost.
-// After deploying the backend, put its URL below (no trailing slash).
-// ==========================================
-window.API_BASE =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1"
-        ? "http://localhost:5000"
-        : "https://YOUR-BACKEND-NAME.onrender.com";
+const host = window.location.hostname;
+const splitLocal = ["127.0.0.1", "localhost"].includes(host) && ["5500", "5173"].includes(window.location.port);
+window.API_BASE = splitLocal ? "http://" + host + ":5000" : window.location.origin;
+
+window.escapeMarkup = value => String(value ?? "").replace(/[&<>"']/g, char =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
